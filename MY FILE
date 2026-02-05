@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Security Rota & Shift Reminder System</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#0f172a; color:#e5e7eb; margin:0; }
+    header { background:#020617; padding:16px 24px; font-size:20px; font-weight:bold; }
+    .container { padding:24px; max-width:1100px; margin:auto; }
+    .card { background:#020617; border-radius:12px; padding:20px; margin-bottom:20px; box-shadow:0 10px 30px rgba(0,0,0,.3); }
+    h2 { margin-top:0; }
+    input, select, button {
+      padding:10px; margin:6px 0; width:100%; border-radius:6px; border:none; font-size:14px;
+    }
+    button { background:#22c55e; color:#022c22; font-weight:bold; cursor:pointer; }
+    button.danger { background:#ef4444; color:white; }
+    button.secondary { background:#3b82f6; color:white; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    th, td { padding:10px; border-bottom:1px solid #1e293b; text-align:left; }
+    th { background:#020617; }
+    .hidden { display:none; }
+    .small { font-size:12px; color:#94a3b8; }
+  </style>
+</head>
+<body>
+<header>Security Rota & Shift Reminder System</header>
+
+<div class="container">
+
+  <!-- LOGIN -->
+  <div class="card" id="loginCard">
+    <h2>Admin Login</h2>
+    <input id="username" placeholder="Username" />
+    <input id="password" type="password" placeholder="Password" />
+    <button onclick="login()">Login</button>
+    <p class="small">Default: admin / 1234</p>
+  </div>
+
+  <!-- MAIN SYSTEM -->
+  <div id="mainSystem" class="hidden">
+
+    <div class="card">
+      <h2>Add Officer Shift</h2>
+      <input id="officer" placeholder="Officer Name" />
+      <select id="site">
+        <option value="">Select Site</option>
+        <option>Head Office</option>
+        <option>Warehouse</option>
+        <option>Residential Site</option>
+        <option>Shopping Mall</option>
+      </select>
+      <input id="shiftDate" type="date" />
+      <input id="shiftTime" type="time" />
+      <button onclick="addShift()">Add Shift</button>
+      <p class="small">Notification reminder will trigger at shift time.</p>
+    </div>
+
+    <div class="card">
+      <h2>Weekly Rota</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Officer</th>
+            <th>Site</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="rotaTable"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <button class="secondary" onclick="logout()">Logout</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const table = document.getElementById('rotaTable');
+
+  if ('Notification' in window) {
+    Notification.requestPermission();
+  }
+
+  function login() {
+    const u = document.getElementById('username').value;
+    const p = document.getElementById('password').value;
+    if (u === 'admin' && p === '1234') {
+      localStorage.setItem('loggedIn', 'true');
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('mainSystem').classList.remove('hidden');
+      render();
+    } else {
+      alert('Invalid login');
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem('loggedIn');
+    location.reload();
+  }
+
+  function addShift() {
+    const officer = document.getElementById('officer').value;
+    const site = document.getElementById('site').value;
+    const date = document.getElementById('shiftDate').value;
+    const time = document.getElementById('shiftTime').value;
+
+    if (!officer || !site || !date || !time) {
+      alert('Fill all fields'); return;
+    }
+
+    const shifts = JSON.parse(localStorage.getItem('shifts') || '[]');
+    const shift = { officer, site, date, time, id: Date.now() };
+    shifts.push(shift);
+    localStorage.setItem('shifts', JSON.stringify(shifts));
+
+    scheduleNotification(shift);
+    render();
+  }
+
+  function deleteShift(id) {
+    let shifts = JSON.parse(localStorage.getItem('shifts') || '[]');
+    shifts = shifts.filter(s => s.id !== id);
+    localStorage.setItem('shifts', JSON.stringify(shifts));
+    render();
+  }
+
+  function scheduleNotification(shift) {
+    const shiftTime = new Date(`${shift.date}T${shift.time}`);
+    const delay = shiftTime - new Date();
+    if (delay > 0 && Notification.permission === 'granted') {
+      setTimeout(() => {
+        new Notification('Security Shift Reminder', {
+          body: `${shift.officer}, your shift at ${shift.site} starts now.`
+        });
+      }, delay);
+    }
+  }
+
+  function render() {
+    table.innerHTML = '';
+    const shifts = JSON.parse(localStorage.getItem('shifts') || '[]');
+    shifts.forEach(s => {
+      const row = document.createElement('tr');
+      row.innerHTML = `<td>${s.officer}</td><td>${s.site}</td><td>${s.date}</td><td>${s.time}</td><td><button class='danger' onclick='deleteShift(${s.id})'>Delete</button></td>`;
+      table.appendChild(row);
+    });
+  }
+
+  if (localStorage.getItem('loggedIn') === 'true') {
+    document.getElementById('loginCard').classList.add('hidden');
+    document.getElementById('mainSystem').classList.remove('hidden');
+    render();
+  }
+</script>
+</body>
+</html>
